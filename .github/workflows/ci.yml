@@ -1,0 +1,169 @@
+name: CI
+
+on:
+  push:
+    branches: [ "master", "main" ]
+  pull_request:
+    branches: [ "master", "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  php-syntax:
+    name: PHP Syntax (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '7.4', '8.1', '8.2', '8.3', '8.4' ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Lint plugin PHP files
+        run: find mb-force-strong-passwords.php includes -name '*.php' -print0 | xargs -0 -n1 php -l
+
+  code-quality:
+    name: Code Quality (PHPCS, PHPStan, PHPMD)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      - name: Get Composer cache directory
+        id: composer-cache-dir
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache-dir.outputs.dir }}
+          key: ${{ runner.os }}-composer-8.4-${{ hashFiles('**/composer.json', '**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-8.4-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Audit Composer dependencies
+        run: composer audit
+
+      - name: Run parallel PHP lint
+        run: composer run-script lint:php
+
+      - name: Run PHPCS (WordPress + PHPCompatibilityWP)
+        run: composer run-script lint
+
+      - name: Run PHPStan
+        run: composer run-script phpstan
+
+      - name: Run PHPMD
+        run: composer run-script phpmd
+
+  unit-tests:
+    name: Unit Tests (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php: [ '8.1', '8.2', '8.3', '8.4' ]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+
+      - name: Get Composer cache directory
+        id: composer-cache-dir
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache-dir.outputs.dir }}
+          key: ${{ runner.os }}-composer-${{ matrix.php }}-${{ hashFiles('**/composer.json', '**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-${{ matrix.php }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-progress --no-interaction
+
+      - name: Run PHPUnit tests
+        run: composer run-script test
+
+  wp-integration:
+    name: WordPress Integration Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start WordPress and database containers
+        run: docker compose up -d db wordpress
+
+      - name: Wait for WordPress and database readiness
+        run: |
+          for i in $(seq 1 30); do
+            if docker compose exec -T wordpress php -r "exit(@fsockopen('db', 3306) && @fsockopen('127.0.0.1', 80) ? 0 : 1);"; then
+              echo "WordPress and database are ready."
+              exit 0
+            fi
+            echo "Waiting for WordPress and database ($i/30)..."
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+
+      - name: Run WordPress integration tests
+        run: docker compose --profile cli run --rm --entrypoint /bin/sh wpcli /scripts/wp-setup.sh
+
+      - name: Tear down containers
+        if: always()
+        run: docker compose --profile cli --profile dev down -v
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    needs: [ php-syntax, code-quality, unit-tests, wp-integration ]
+    if: always()
+
+    steps:
+      - name: Verify all CI jobs succeeded
+        run: |
+          if [ "${{ needs.php-syntax.result }}" != "success" ] || \
+             [ "${{ needs.code-quality.result }}" != "success" ] || \
+             [ "${{ needs.unit-tests.result }}" != "success" ] || \
+             [ "${{ needs.wp-integration.result }}" != "success" ]; then
+            echo "One or more CI jobs failed:"
+            echo "  php-syntax:     ${{ needs.php-syntax.result }}"
+            echo "  code-quality:   ${{ needs.code-quality.result }}"
+            echo "  unit-tests:     ${{ needs.unit-tests.result }}"
+            echo "  wp-integration: ${{ needs.wp-integration.result }}"
+            exit 1
+          fi
+          echo "All CI jobs succeeded."
