@@ -145,3 +145,25 @@ jobs:
       - name: Tear down containers
         if: always()
         run: docker compose --profile cli --profile dev down -v
+
+  build:
+    name: build
+    runs-on: ubuntu-latest
+    needs: [ php-syntax, code-quality, unit-tests, wp-integration ]
+    if: always()
+
+    steps:
+      - name: Verify all CI jobs succeeded
+        run: |
+          if [ "${{ needs.php-syntax.result }}" != "success" ] || \
+             [ "${{ needs.code-quality.result }}" != "success" ] || \
+             [ "${{ needs.unit-tests.result }}" != "success" ] || \
+             [ "${{ needs.wp-integration.result }}" != "success" ]; then
+            echo "One or more CI jobs failed:"
+            echo "  php-syntax:     ${{ needs.php-syntax.result }}"
+            echo "  code-quality:   ${{ needs.code-quality.result }}"
+            echo "  unit-tests:     ${{ needs.unit-tests.result }}"
+            echo "  wp-integration: ${{ needs.wp-integration.result }}"
+            exit 1
+          fi
+          echo "All CI jobs succeeded."
