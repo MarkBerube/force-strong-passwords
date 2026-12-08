@@ -1,15 +1,42 @@
 {
     "name": "mark.berube/force-strong-passwords",
     "description": "Forces privileged users to set a strong password.",
-    "type": "project",
     "license": "GPL-3.0-or-later",
+    "type": "wordpress-plugin",
+    "require": {
+        "php": ">=7.4"
+    },
+    "require-dev": {
+        "php-parallel-lint/php-parallel-lint": "^1.4",
+        "phpcompatibility/phpcompatibility-wp": "^2.1",
+        "phpmd/phpmd": "^2.15",
+        "phpstan/phpstan": "^2.0",
+        "phpunit/phpunit": "^10.5",
+        "szepeviktor/phpstan-wordpress": "^2.0",
+        "wp-coding-standards/wpcs": "^3.1"
+    },
     "config": {
         "allow-plugins": {
             "dealerdirect/phpcodesniffer-composer-installer": true
-        }
+        },
+        "platform": {
+            "php": "8.1.0"
+        },
+        "sort-packages": true
     },
-    "require-dev": {
-        "wp-coding-standards/wpcs": "^3.0",
-        "phpunit/phpunit": "^10.5"
+    "scripts": {
+        "lint:php": "parallel-lint --exclude vendor --exclude .git .",
+        "lint": "phpcs",
+        "lint:fix": "phpcbf",
+        "phpstan": "phpstan analyse --memory-limit=512M",
+        "phpmd": "php -d error_reporting='E_ALL & ~E_DEPRECATED' vendor/bin/phpmd mb-force-strong-passwords.php,includes text phpmd.xml",
+        "test": "phpunit",
+        "qa": [
+            "@lint:php",
+            "@lint",
+            "@phpstan",
+            "@phpmd",
+            "@test"
+        ]
     }
 }

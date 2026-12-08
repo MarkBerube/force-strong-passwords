@@ -4,4 +4,10 @@ Thumbs.db
 .DS_Store?
 .idea/*
 
+# Dependencies and QA caches
 /vendor/
+.phpcs.cache
+.phpstan.cache/
+.phpunit.cache/
+.phpunit.result.cache
+coverage/

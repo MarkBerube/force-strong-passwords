@@ -1,19 +1,47 @@
-# Commands
-.PHONY: all
-all: composer_install lint test
+# Direct local targets
+.PHONY: all composer_install php-lint lint lint-fix phpstan phpmd test qa
+# Docker-backed targets
+.PHONY: docker-build docker-qa docker-up docker-down docker-integration
 
-.PHONY: composer_install
+all: composer_install qa
+
 composer_install:
 	composer install
 
-.PHONY: lint
+php-lint:
+	composer run-script lint:php
+
 lint:
-	vendor/bin/phpcs includes test mb-force-strong-passwords.php --standard=WordPress
+	composer run-script lint
 
-.PHONY: lint-fix
 lint-fix:
-	vendor/bin/phpcbf includes test mb-force-strong-passwords.php --standard=WordPress
+	composer run-script lint:fix
 
-.PHONY: test
+phpstan:
+	composer run-script phpstan
+
+phpmd:
+	composer run-script phpmd
+
 test:
-	php vendor/bin/phpunit --bootstrap bootstrap.php  test/*
+	composer run-script test
+
+qa:
+	composer run-script qa
+
+docker-build:
+	docker compose --profile dev build php-dev
+
+docker-qa:
+	docker compose --profile dev run --rm php-dev composer install --no-interaction --prefer-dist
+	docker compose --profile dev run --rm php-dev composer qa
+
+docker-up:
+	docker compose up -d db wordpress
+
+docker-down:
+	docker compose --profile cli --profile dev down -v
+
+docker-integration:
+	docker compose up -d db wordpress
+	docker compose --profile cli run --rm --entrypoint /bin/sh wpcli /scripts/wp-setup.sh

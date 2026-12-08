@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<ruleset xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         name="Force Strong Passwords"
+         xsi:noNamespaceSchemaLocation="https://raw.githubusercontent.com/PHPCSStandards/PHP_CodeSniffer/master/phpcs.xsd">
+    <description>Coding standards and PHP compatibility rules for Force Strong Passwords.</description>
+
+    <!-- Files and directories to check. -->
+    <file>mb-force-strong-passwords.php</file>
+    <file>includes</file>
+    <file>test</file>
+    <file>bootstrap.php</file>
+
+    <!-- Exclude dependencies and version control directories. -->
+    <exclude-pattern>*/vendor/*</exclude-pattern>
+    <exclude-pattern>*/.git/*</exclude-pattern>
+
+    <!-- Output and execution options. -->
+    <arg value="ps"/>
+    <arg name="colors"/>
+    <arg name="extensions" value="php"/>
+    <arg name="basepath" value="."/>
+    <arg name="parallel" value="8"/>
+
+    <!-- Target PHP and WordPress versions. -->
+    <config name="testVersion" value="7.4-"/>
+    <config name="minimum_wp_version" value="6.5"/>
+
+    <!-- WordPress Coding Standards. -->
+    <rule ref="WordPress"/>
+
+    <!-- Enforce the plugin text domain. -->
+    <rule ref="WordPress.WP.I18n">
+        <properties>
+            <property name="text_domain" type="array">
+                <element value="mb-force-strong-passwords"/>
+            </property>
+        </properties>
+    </rule>
+
+    <!-- PHP compatibility against WordPress core polyfills. -->
+    <rule ref="PHPCompatibilityWP"/>
+
+    <!-- Relax file-naming sniffs for PHPUnit test files and test bootstrap. -->
+    <rule ref="WordPress.Files.FileName.InvalidClassFileName">
+        <exclude-pattern>*/test/*</exclude-pattern>
+        <exclude-pattern>*/bootstrap\.php$</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.Files.FileName.NotHyphenatedLowercase">
+        <exclude-pattern>*/test/*</exclude-pattern>
+    </rule>
+
+    <!-- Allow WordPress function mocks alongside mock classes in bootstrap.php. -->
+    <rule ref="Universal.Files.SeparateFunctionsFromOO.Mixed">
+        <exclude-pattern>*/bootstrap\.php$</exclude-pattern>
+    </rule>
+    <rule ref="Generic.Files.OneObjectStructurePerFile.MultipleFound">
+        <exclude-pattern>*/bootstrap\.php$</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid">
+        <exclude-pattern>*/bootstrap\.php$</exclude-pattern>
+    </rule>
+
+    <!-- Allow CLI output and direct helper patterns in integration scripts. -->
+    <rule ref="WordPress.Security.EscapeOutput">
+        <exclude-pattern>*/test/integration/*</exclude-pattern>
+    </rule>
+    <rule ref="WordPress.WP.AlternativeFunctions">
+        <exclude-pattern>*/test/integration/*</exclude-pattern>
+    </rule>
+</ruleset>

@@ -1,0 +1,15 @@
+includes:
+    - vendor/szepeviktor/phpstan-wordpress/extension.neon
+
+parameters:
+    level: 6
+    tmpDir: .phpstan.cache
+    paths:
+        - mb-force-strong-passwords.php
+        - includes
+    dynamicConstantNames:
+        - MB_FSP_PLUGIN_BASE
+        - MB_FSP_PLUGIN_VERSION
+        - MB_FSP_COMMON_PASSWORD_FILE
+        - MB_FSP_CAPS_CHECK
+        - MB_FSP_WEAK_ROLES
